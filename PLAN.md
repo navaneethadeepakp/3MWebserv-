@@ -115,7 +115,7 @@ Performs no I/O.
 - Persistent connection semantics, including honouring `Connection: close`
 - Verifying our responses and headers against NGINX for equivalent requests
 
-### Part 3 — Configuration and resources — **URSLA**
+### Part 3 — Configuration and resources — **URSILA**
 
 Owns the configuration file and all filesystem access.
 
@@ -169,11 +169,11 @@ webserv/
 │   ├── Makefile
 │   └── http.hpp
 │
-├── config/                  Part 3 · URSLA — configuration file and routes
+├── config/                  Part 3 · URSILA — configuration file and routes
 │   ├── Makefile
 │   └── config.hpp
 │
-├── resources/               Part 3 · URSLA — files, uploads, deletions
+├── resources/               Part 3 · URSILA — files, uploads, deletions
 │   ├── Makefile
 │   └── resources.hpp
 │
