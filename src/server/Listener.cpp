@@ -9,7 +9,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-Listener::Listener(const std::string &host, int port) : fd(-1), host(host), port(port) {}
+Listener::Listener(const std::string &host, int port) : fd(-1), host(host), port(port) {} // why im setting fd = -1 bcz it tells that i haven't opened any fd yet.
 
 Listener::~Listener() {
   if (fd != -1)
