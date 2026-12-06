@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
   if (poll(&listenPfd, 1, -1) <= 0)
     return 1;
 
-  int clientFd = accept(listener.getfd(), NULL, NULL);
+  int clientFd = accept(listener.getfd(), NULL, NULL); // why accept(webserv's fd) bcz - which fd door to open
   if (clientFd == -1)
     return -1;
 
