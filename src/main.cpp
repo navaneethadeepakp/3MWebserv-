@@ -27,7 +27,7 @@ int main(int argc, char **argv) {
 
   int clientFd = accept(listener.getfd(), NULL, NULL); // why accept(webserv's fd) bcz - which fd door to open
   if (clientFd == -1)
-    return -1;
+    return 1;
 
   struct pollfd clientPfd;
   clientPfd.fd = clientFd;
@@ -35,7 +35,7 @@ int main(int argc, char **argv) {
   clientPfd.revents = 0;
   if (poll(&clientPfd, 1, -1) > 0) {
     char buf[1024];
-    ssize_t bytesRead = recv(clientFd, buf, sizeof(buf) - 1, 0); // dshjgfahgdsfkJHGSFDKHGasfdkHGSAF
+    ssize_t bytesRead = recv(clientFd, buf, sizeof(buf) - 1, 0);
     if (bytesRead > 0) {
       buf[bytesRead] = '\0';
       std::cout << "---------BROWSER SENT---------\n"
