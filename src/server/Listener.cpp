@@ -1,14 +1,5 @@
 #include "Listener.hpp"
 
-#include <arpa/inet.h>
-#include <cstdio>
-#include <cstring>
-#include <fcntl.h>
-#include <iostream>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
-
 Listener::Listener(const std::string &host, int port) : fd(-1), host(host), port(port) {} // why im setting fd = -1 bcz it tells that i haven't opened any fd
 
 Listener::~Listener() {
