@@ -4,7 +4,7 @@ Server::Server() {}
 
 Server::~Server() {
   for (size_t i = 0; i < pollFds.size(); ++i) {
-    if (!islistener(pollFds[i].fd))
+    if (!isListener(pollFds[i].fd))
       close(pollFds[i].fd);
   }
   for (size_t i = 0; i < listeners.size(); ++i)
@@ -13,7 +13,7 @@ Server::~Server() {
 
 bool Server::addListener(const std::string &host, int port) {
   Listener *listener = new Listener(host, port);
-  if (!Listener->init()) {
+  if (!listener->init()) {
     delete listener;
     return false;
   }
@@ -36,4 +36,17 @@ bool Server::isListener(int fd) const {
       return true;
   }
   return false;
+}
+
+void Server::run() {
+  std::signal(SIGPIE, SIG_IGN);
+  while (true) {
+    int ready = poll(&pollFds[0], pollFds.size(), 1000);
+    if (ready < 0) {
+      std::perror("poll");
+      break;
+    }
+    if (ready == 0)
+      continue;
+  }
 }

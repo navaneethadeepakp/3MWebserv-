@@ -2,15 +2,17 @@
 #define SERVER_HPP
 
 #include "Listener.hpp"
+#include <csignla>
 #include <map>
-#include <poll>
+#include <poll.h>
 #include <vector>
+
 
 class Server {
 private:
-  std::vector<Listener *> listeners;        // lists of all the ports
-  std::vector<struct pollfd> pollFds;       // holds all the ports(fd) and the chrome tabs connected
-  std::map<int, std::string> writeBufferes; // a notebook mapping each clientFd(fd 4 -> "HTTP/1.1 200 ok.. Hello")
+  std::vector<Listener *> listeners;       // lists of all the ports
+  std::vector<struct pollfd> pollFds;      // holds all the ports(fd) and the chrome tabs connected
+  std::map<int, std::string> writeBuffers; // a notebook mapping each clientFd(fd 4 -> "HTTP/1.1 200 ok.. Hello")
 
   Server(const Server &other);
   Server &operator=(const Server &other);
