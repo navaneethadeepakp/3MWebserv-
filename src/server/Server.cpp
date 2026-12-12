@@ -95,7 +95,7 @@ void Server::writeClient(size_t index) {
 void Server::run() {
   std::signal(SIGPIPE, SIG_IGN);
   while (true) {
-    int ready = poll(&pollFds[0], pollFds.size(), 1000);
+    int ready = poll(&pollFds[0], pollFds.size(), 1000); // ready value is how many fds wake up
     if (ready < 0) {
       std::perror("poll");
       break;
