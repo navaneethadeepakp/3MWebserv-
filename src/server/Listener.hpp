@@ -1,7 +1,16 @@
 #ifndef LISTENER_HPP
 #define LISTENER_HPP
 
+#include <arpa/inet.h>
+#include <cstdio>
+#include <cstring>
+#include <fcntl.h>
+#include <iostream>
+#include <netinet/in.h>
 #include <string>
+#include <sys/socket.h>
+#include <unistd.h>
+
 
 class Listener {
 private:
