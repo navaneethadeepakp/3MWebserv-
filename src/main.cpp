@@ -1,4 +1,3 @@
-#include "server/Listener.hpp"
 #include "server/Server.hpp"
 
 #include <cstring>
