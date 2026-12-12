@@ -3,7 +3,7 @@ CXX      = c++
 CXXFLAGS = -Wall -Wextra -Werror -std=c++98
 INCLUDES = -I../includes -I.
 
-SRCS     = main.cpp server/Listener.cpp
+SRCS     = main.cpp server/Listener.cpp server/Server.cpp
 
 OBJDIR   = obj
 OBJS     = $(SRCS:%.cpp=$(OBJDIR)/%.o)

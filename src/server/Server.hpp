@@ -2,11 +2,10 @@
 #define SERVER_HPP
 
 #include "Listener.hpp"
-#include <csignla>
+#include <csignal>
 #include <map>
 #include <poll.h>
 #include <vector>
-
 
 class Server {
 private:
