@@ -1,4 +1,5 @@
 #include "Server.hpp"
+#include "Connection.hpp"
 
 Server::Server() {}
 
@@ -7,6 +8,8 @@ Server::~Server() {
     if (!isListener(pollFds[i].fd))
       close(pollFds[i].fd);
   }
+  for (std::map<int, Connection *>::iterator it = connections.begin(); it != connections.end(); ++it)
+    delete it->second;
   for (size_t i = 0; i < listeners.size(); ++i)
     delete listeners[i];
 }
@@ -38,6 +41,14 @@ bool Server::isListener(int fd) const {
   return false;
 }
 
+int Server::getListenPort(int listenFd) const {
+  for (size_t i = 0; i < listeners.size(); ++i) {
+    if (listeners[i]->getfd() == listenFd)
+      return listeners[i]->getPort();
+  }
+  return 0;
+}
+
 void Server::acceptClient(int listenFd) {
   int clientFd = accept(listenFd, NULL, NULL);
   if (clientFd == -1)
@@ -47,6 +58,7 @@ void Server::acceptClient(int listenFd) {
     close(clientFd);
     return;
   }
+  connections[clientFd] = new Connection(clientFd, getListenPort(listenFd));
   struct pollfd pfd;
   pfd.fd = clientFd;
   pfd.events = POLLIN;
@@ -57,39 +69,62 @@ void Server::acceptClient(int listenFd) {
 void Server::removeClient(size_t index) {
   int fd = pollFds[index].fd;
   close(fd);
-  writeBuffers.erase(fd);
+  std::map<int, Connection *>::iterator it = connections.find(fd);
+  if (it != connections.end()) {
+    delete it->second;
+    connections.erase(fd);
+  }
   pollFds.erase(pollFds.begin() + index);
 }
 
 void Server::readClient(size_t index) {
   int fd = pollFds[index].fd;
+  Connection *connection = connections[fd];
   char buf[4096];
   ssize_t bytesRead = recv(fd, buf, sizeof(buf), 0);
   if (bytesRead <= 0) {
     removeClient(index);
     return;
   }
-  writeBuffers[fd] =
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/plain\r\n"
-      "Content-Length: 5\r\n"
-      "Connection: close\r\n"
-      "\r\n"
-      "Hello";
+  connection->updateLastActive(); // If a client is actively reading or writing → updateLastActive() resets its clock, so it stays connected.
+                                  // If a client sits completely silent for 30 seconds → updateLastActive() wasn't called, so the server detects the timeout and closes it!
+  connection->getReadBuffer().append(buf, bytesRead);
+
+  if (connection->getReadBuffer().find("\r\n\r\n") == std::string::npos)
+    return;
+
+  if (connection->getReadBuffer().find("Connection: close") != std::string::npos)
+    connection->setKeepAlive(false);
+
+  connection->getWriteBuffer() =
+      std::string("HTTP/1.1 200 OK\r\n"
+                  "Content-Type: text/plain\r\n"
+                  "Content-Length: 5\r\n"
+                  "Connection: ") +
+      (connection->isKeepAlive() ? "keep-alive" : "close") +
+      "\r\n\r\nHello";
+  connection->setState(CONNECTION_WRITING);
   pollFds[index].events = POLLOUT;
 }
 
 void Server::writeClient(size_t index) {
   int fd = pollFds[index].fd;
-  std::string &data = writeBuffers[fd];
+  Connection *connection = connections[fd];
+  std::string &data = connection->getWriteBuffer();
   ssize_t bytesSent = send(fd, data.c_str(), data.size(), 0);
   if (bytesSent <= 0) {
     removeClient(index);
     return;
   }
+  connection->updateLastActive();
   data.erase(0, bytesSent);
-  if (data.empty())
-    removeClient(index);
+  if (data.empty()) {
+    if (connection->isKeepAlive()) {
+      connection->resetForNextResponse();
+      pollFds[index].events = POLLIN;
+    } else
+      removeClient(index);
+  }
 }
 
 void Server::run() {
@@ -115,7 +150,7 @@ void Server::run() {
           readClient(i);
       } else if (revents & POLLOUT)
         writeClient(i);
-      if (pollFds.size() >= before)
+      if (pollFds.size() >= before) // only increment i if slot i was NOT erased (if removeClient(i) erased slot i, the next fd slid into index i, so keeping i unchanged prevents skipping it).
         ++i;
     }
   }

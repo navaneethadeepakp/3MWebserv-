@@ -13,11 +13,9 @@ int main(int argc, char **argv) {
     return 1;
   }
   Server server;
-  if (!server.addListener("127.0.0.1", 8080))
-    return 1;
-  if (!server.addListener("127.0.0.1", 8081))
+  if (!server.addListener("127.0.0.1", 8080)) // opens port 8080
     return 1;
 
-  server.run();
+  server.run(); // infinite loop (never returns until error/ ctrl+c)
   return 0;
 }
