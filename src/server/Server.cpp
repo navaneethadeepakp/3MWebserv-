@@ -40,6 +40,7 @@ bool Server::isListener(int fd) const {
   }
   return false;
 }
+
 int Server::getListenPort(int listenFd) const {
   for (size_t i = 0; i < listeners.size(); ++i) {
     if (listeners[i]->getfd() == listenFd)
@@ -85,7 +86,8 @@ void Server::readClient(size_t index) {
     removeClient(index);
     return;
   }
-  connection->updateLastActive();
+  connection->updateLastActive(); // If a client is actively reading or writing → updateLastActive() resets its clock, so it stays connected.
+                                  // If a client sits completely silent for 30 seconds → updateLastActive() wasn't called, so the server detects the timeout and closes it!
   connection->getReadBuffer().append(buf, bytesRead);
 
   if (connection->getReadBuffer().find("\r\n\r\n") == std::string::npos)
@@ -99,8 +101,8 @@ void Server::readClient(size_t index) {
                   "Content-Type: text/plain\r\n"
                   "Content-Length: 5\r\n"
                   "Connection: ") +
-      (connection->isKeepAlive() ? "keepAlive" : "close") +
-      "\r\n\r\nHello ";
+      (connection->isKeepAlive() ? "keep-alive" : "close") +
+      "\r\n\r\nHello";
   connection->setState(CONNECTION_WRITING);
   pollFds[index].events = POLLOUT;
 }
@@ -148,7 +150,7 @@ void Server::run() {
           readClient(i);
       } else if (revents & POLLOUT)
         writeClient(i);
-      if (pollFds.size() >= before)
+      if (pollFds.size() >= before) // only increment i if slot i was NOT erased (if removeClient(i) erased slot i, the next fd slid into index i, so keeping i unchanged prevents skipping it).
         ++i;
     }
   }

@@ -11,9 +11,9 @@
 
 class Server {
 private:
-  std::vector<Listener *> listeners;       // lists of all the ports
-  std::vector<struct pollfd> pollFds;      // holds all the ports(fd) and the chrome tabs connected
-  std::map<int, Connection *> connections; // a notebook mapping each clientFd(fd 4 -> "HTTP/1.1 200 ok.. Hello")
+  std::vector<Listener *> listeners;       // pointers to heap Listener objects (one per port).
+  std::vector<struct pollfd> pollFds;      // single array of all fds watched by poll() (both listeners and clients).
+  std::map<int, Connection *> connections; // maps each clientFd → its heap Connection object.
 
   Server(const Server &other);
   Server &operator=(const Server &other);
