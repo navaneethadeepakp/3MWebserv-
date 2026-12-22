@@ -127,6 +127,22 @@ void Server::writeClient(size_t index) {
   }
 }
 
+void Server::checkTimeouts() {
+  std::time_t now = std::time(NULL);
+  for (size_t i = 0; i < pollFds.size();) {
+    int fd = pollFds[i].fd;
+    if (!isListener(fd)) {
+      Connection *connection = connections[fd];
+      if (now - connection->getLastActivity() >= CLIENT_TIMEOUT) {
+        std::cout << "Client timed out: fd=" << fd << std::endl;
+        removeClient(i);
+        continue;
+      }
+    }
+    ++i;
+  }
+}
+
 void Server::run() {
   std::signal(SIGPIPE, SIG_IGN);
   while (true) {
@@ -135,6 +151,7 @@ void Server::run() {
       std::perror("poll");
       break;
     }
+    checkTimeouts();
     if (ready == 0)
       continue;
     for (size_t i = 0; i < pollFds.size();) {
