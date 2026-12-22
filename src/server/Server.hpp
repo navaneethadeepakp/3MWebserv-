@@ -24,6 +24,9 @@ private:
   void readClient(size_t index);   // client sent bytes(POLLIN) - call recv() and prepare the reply
   void writeClient(size_t index);  // client ready to recive(POLLOUT) - call send()
   void removeClient(size_t index); // clientfinished or hunguo -> close(fd) and erase them from pollFds
+  void checkTimeouts();
+
+  static const int CLIENT_TIMEOUT = 10;
 
 public:
   Server();
