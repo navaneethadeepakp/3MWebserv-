@@ -7,7 +7,8 @@
 enum ConnectionState {
   CONNECTION_READING,
   CONNECTION_WRITING,
-  CONNECTION_CLOSED
+  CONNECTION_CLOSED,
+  CONNECTION_CGI
 };
 
 class Connection {
