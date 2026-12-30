@@ -4,12 +4,19 @@
 Server::Server() {}
 
 Server::~Server() {
-  for (size_t i = 0; i < pollFds.size(); ++i) {
-    if (!isListener(pollFds[i].fd))
-      close(pollFds[i].fd);
+  while (!cgiPipes.empty()) {
+    CgiProcess *cgi = cgiPipes.begin()->second;
+    if (cgi->getInFd() != -1)
+      cgiPipes.erase(cgi->getInFd());
+    if (cgi->getOutFd() != -1)
+      cgiPipes.erase(cgi->getOutFd());
+    delete cgi;
   }
-  for (std::map<int, Connection *>::iterator it = connections.begin(); it != connections.end(); ++it)
+  for (std::map<int, Connection *>::iterator it = connections.begin(); it != connections.end(); ++it) {
+    close(it->first);
     delete it->second;
+  }
+
   for (size_t i = 0; i < listeners.size(); ++i)
     delete listeners[i];
 }
@@ -68,13 +75,31 @@ void Server::acceptClient(int listenFd) {
 
 void Server::removeClient(size_t index) {
   int fd = pollFds[index].fd;
+
+  for (std::map<int, CgiProcess *>::iterator it = cgiPipes.begin(); it != cgiPipes.end(); ++it) {
+    if (it->second->getClientFd() == fd) {
+      CgiProcess *cgi = it->second;
+      if (cgi->getInFd() != -1) {
+        int inFd = cgi->getInFd();
+        cgiPipes.erase(inFd);
+        removePollFd(inFd);
+      }
+      if (cgi->getOutFd() != -1) {
+        int OutFd = cgi->getOutFd();
+        cgiPipes.erase(OutFd);
+        removePollFd(OutFd);
+      }
+      delete cgi;
+      break;
+    }
+  }
   close(fd);
   std::map<int, Connection *>::iterator it = connections.find(fd);
   if (it != connections.end()) {
     delete it->second;
     connections.erase(fd);
   }
-  pollFds.erase(pollFds.begin() + index);
+  removePollFd(fd);
 }
 
 void Server::readClient(size_t index) {
@@ -95,6 +120,22 @@ void Server::readClient(size_t index) {
 
   if (connection->getReadBuffer().find("Connection: close") != std::string::npos)
     connection->setKeepAlive(false);
+
+  if (connection->getReadBuffer().find("GET /") == 0) {
+    size_t space = connection->getReadBuffer().find(' ', 4);
+    if (space != std::string::npos) {
+      std::string path = connection->getReadBuffer().substr(4, space - 4);
+      if (path.size() > 3 && path.substr(path.size() - 3) == ".py") {
+        std::map<std::string, std::string> envMap;
+        envMap["REQUEST_METHOD"] = "GET";
+        envMap["QUERY_STRING"] = "";
+        envMap["SERVER_PROTOCOL"] = "HTTP/1.1";
+        envMap["GATEWAY_INTERFACE"] = "CGI/1.1";
+        startCgi(index, "/usr/bin/python3", "./www" + path, "", envMap);
+        return;
+      }
+    }
+  }
 
   connection->getWriteBuffer() =
       std::string("HTTP/1.1 200 OK\r\n"
@@ -129,11 +170,22 @@ void Server::writeClient(size_t index) {
 
 void Server::checkTimeouts() {
   std::time_t now = std::time(NULL);
+
+  for (std::map<int, CgiProcess *>::iterator it = cgiPipes.begin(); it != cgiPipes.end();) {
+    CgiProcess *cgi = it->second;
+    if (now - cgi->getStartTime() >= CGI_TIMEOUT) {
+      std::cout << "CGI timed out: pid=" << cgi->getPid() << std::endl;
+      finishCgi(cgi, true);
+      it = cgiPipes.begin();
+      continue;
+    }
+    ++it;
+  }
   for (size_t i = 0; i < pollFds.size();) {
     int fd = pollFds[i].fd;
-    if (!isListener(fd)) {
+    if (!isListener(fd) && !isCgiFd(fd)) {
       Connection *connection = connections[fd];
-      if (now - connection->getLastActivity() >= CLIENT_TIMEOUT) {
+      if (connection->getState() != CONNECTION_CGI && now - connection->getLastActivity() >= CLIENT_TIMEOUT) {
         std::cout << "Client timed out: fd=" << fd << std::endl;
         removeClient(i);
         continue;
@@ -155,9 +207,15 @@ void Server::run() {
     if (ready == 0)
       continue;
     for (size_t i = 0; i < pollFds.size();) {
+      int fd = pollFds[i].fd;
       size_t before = pollFds.size();
       short revents = pollFds[i].revents;
-      if (revents & (POLLERR | POLLHUP | POLLNVAL)) {
+      if (isCgiFd(fd)) {
+        if (revents & (POLLIN | POLLHUP | POLLNVAL))
+          handleCgiRead(i);
+        else if (revents & POLLOUT)
+          handleCgiWrite(i);
+      } else if (revents & (POLLERR | POLLHUP | POLLNVAL)) {
         if (!isListener(pollFds[i].fd))
           removeClient(i);
       } else if (revents & POLLIN) {
